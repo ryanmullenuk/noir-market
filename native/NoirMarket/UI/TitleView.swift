@@ -29,7 +29,7 @@ struct TitleView: View {
             Color.black.ignoresSafeArea()
             switch phase {
             case 0:
-                RedheadIntro()
+                RedheadIntro(onFinished: { if phase == 0 { run(from: 1) } })
                     .ignoresSafeArea()
                     .transition(.opacity)
             case 2:
@@ -60,8 +60,8 @@ struct TitleView: View {
         sequence?.cancel()
         sequence = Task { @MainActor in
             if start <= 0 {
-                // The logo animation runs about 1.9s; hold it a beat before fading.
-                try? await Task.sleep(for: .seconds(3.0))
+                // The logo video moves things on when it ends; this is only a safety net.
+                try? await Task.sleep(for: .seconds(12))
                 guard !Task.isCancelled else { return }
             }
             if start <= 1 {
