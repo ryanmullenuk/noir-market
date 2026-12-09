@@ -16,10 +16,8 @@ final class Audio {
         set {
             UserDefaults.standard.set(newValue, forKey: "musicOn")
             if newValue {
-                let m = mood
-                mood = .title
                 player = nil
-                if m == .title { play() } else { setMood(m) }
+                play()
             } else { stop() }
         }
     }
@@ -55,75 +53,9 @@ final class Audio {
     private var firstPassTask: Task<Void, Never>?
     private var firstPassDone = false
 
-    /// Which track is playing. The title has the theme; in game the music follows the mood of the night.
-    enum Mood: String {
-        case title, streetA, streetB, heat, finale
-        var file: (name: String, ext: String) {
-            switch self {
-            case .title: ("game-music", "mp3")
-            case .streetA: ("music-street-a", "m4a")
-            case .streetB: ("music-street-b", "m4a")
-            case .heat: ("music-heat", "m4a")
-            case .finale: ("music-finale", "m4a")
-            }
-        }
-    }
-
-    private(set) var mood: Mood = .title
-    private var outgoing: AVAudioPlayer?
-
-    /// Crossfades to another track. Does nothing if it's already playing.
-    func setMood(_ next: Mood) {
-        guard next != mood else { return }
-        mood = next
-        guard musicOn else { player = nil; return }
-        guard let url = Bundle.main.url(forResource: next.file.name, withExtension: next.file.ext),
-              let fresh = try? AVAudioPlayer(contentsOf: url) else { return }
-        firstPassTask?.cancel()
-        firstPassTask = nil
-        firstPassDone = true
-        let old = player
-        outgoing?.stop()
-        outgoing = old
-        if let old {
-            let start = old.volume
-            Task { [weak self] in
-                for i in 1...20 {
-                    try? await Task.sleep(for: .milliseconds(90))
-                    old.volume = start * (1 - Float(i) / 20)
-                }
-                old.stop()
-                if self?.outgoing === old { self?.outgoing = nil }
-            }
-        }
-        fresh.numberOfLoops = -1
-        fresh.volume = 0
-        fresh.prepareToPlay()
-        fresh.play()
-        player = fresh
-        fade(to: 0.5, over: 2.2)
-    }
-
-    /// The in-game mood for a state: trouble or high heat is tense, the last nights are the finale,
-    /// otherwise one of two street tracks depending on the city.
-    static func mood(for s: GameState) -> Mood {
-        let trouble = s.encounters.contains { if case .collector = $0 { false } else { true } } || s.raid != nil
-        if trouble || s.heat >= 65 { return .heat }
-        if s.day >= s.maxDay - 2 && s.maxDay > 3 { return .finale }
-        return s.city % 2 == 0 ? .streetA : .streetB
-    }
-
     /// Plays the theme once at full volume, then keeps it looping at half volume.
     func play(volume: Float = 1.0) {
         guard musicOn else { return }
-        if mood != .title {
-            // Coming back to the title from a game: back to the theme.
-            mood = .title
-            outgoing?.stop()
-            player?.stop()
-            player = nil
-            firstPassDone = true
-        }
         if player == nil, let url = Bundle.main.url(forResource: "game-music", withExtension: "mp3") {
             #if os(iOS)
             try? AVAudioSession.sharedInstance().setCategory(.ambient)

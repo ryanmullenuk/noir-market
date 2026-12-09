@@ -140,9 +140,6 @@ struct GameView: View {
                     .tourCard(.sheet)
             }
             .onChange(of: tour.index, initial: true) { syncTour() }
-            .onChange(of: store.state.map(Audio.mood(for:)), initial: true) { _, m in
-                if let m, !tour.active { Audio.shared.setMood(m) }
-            }
             .onChange(of: tour.active) {
                 if tour.active { syncTour() } else { panel = nil; trade = nil; help = nil }
             }
