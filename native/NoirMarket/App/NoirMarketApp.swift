@@ -12,6 +12,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 }
 #endif
 
+/// On iPad the phone-sized type looks lost, so the default text size goes up two steps.
+/// Anyone who has picked their own text size in Settings keeps it.
+struct TabletType: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad, size == .large {
+            content.dynamicTypeSize(.xxLarge)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 /// Screen-size rules shared by the app delegate and the views.
 enum Layout {
     /// The Duo's inner screen and anything like it: big enough on both axes for a tablet-style layout.
@@ -119,6 +137,7 @@ struct RootView: View {
             }
         }
         .macReadableWidth()
+        .modifier(TabletType())
         .sheet(item: $sheet) { which in
             switch which {
             case .howTo: HowToPlayView().readableWidth().presentationBackground(Noir.ink).macSheetSize()
@@ -283,6 +302,40 @@ struct RootView: View {
                 s.city = 1
                 var t = Engine.trouble(&s, attacker: 4); t.crew = Catalog.rivals[1]
                 s.encounters = [.trouble(t)]
+            }
+        }
+        if args.contains("-event") {
+            store.act { s in
+                s.cityEvents = [CityEvent(kind: "festival", city: s.city, starts: s.day, ends: s.day + 2),
+                                CityEvent(kind: "crackdown", city: (s.city + 1) % Catalog.freeCityCount, starts: s.day + 2, ends: s.day + 3)]
+            }
+        }
+        if args.contains("-grudge") {
+            store.act { s in
+                guard var r = s.rival else { return }
+                r.grudge = 62; r.stage = 2; r.bountyUntil = s.day + 1
+                s.rival = r
+            }
+        }
+        if args.contains("-showdown") {
+            store.act { s in
+                guard var r = s.rival else { return }
+                r.grudge = 80; r.stage = 2; r.showdown = nil; r.cities = Array(r.cities.prefix(2))
+                s.rival = r
+                s.day = max(s.day, 10)
+                s.encounters = []
+                var lines: [String] = []
+                for _ in 0..<30 where s.dilemma == nil { Engine.rivalStory(&s, lines: &lines); if s.dilemma == nil { s.rival?.showdown = nil } }
+            }
+        }
+        if args.contains("-record"), let c = store.state?.call?.contact {
+            store.act { s in Engine.updateContact(&s, c) { $0.right = 2; $0.wrong = 1; $0.paid = 3; $0.last = 1 } }
+        }
+        if args.contains("-endall") {
+            store.act { s in
+                s.day = s.maxDay; s.cash = 600_000; s.bank = 200_000; s.heat = 45; s.rep = 75
+                s.rival?.beaten = true
+                s.pendingEnding = true
             }
         }
         if args.contains("-toast") { store.toast = Achievement.all[2] }

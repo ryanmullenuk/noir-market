@@ -43,7 +43,7 @@ struct GameView: View {
                                 Dock(onSelect: { panel = $0 }, onStay: { stay() }, s: s)
                             }
                             .frame(width: geo.size.width * 0.46)
-                            MarketList(s: s, part: .market, onTap: { trade = $0 })
+                            MarketList(s: s, part: .market, rowPad: max(9, min(22, ((geo.size.height - 80) / CGFloat(Catalog.goods.count) - 46) / 2)), onTap: { trade = $0 })
                                 .frame(maxWidth: .infinity)
                         }
                     } else {
@@ -457,7 +457,7 @@ private struct Header: View {
 
         for e in Engine.activeEvents(s, city: s.city) {
             if let k = Engine.CityEventKind(e.kind) {
-                let colour = k.police > 1 ? Noir.red : Noir.amber
+                let colour = k.police >= 1.5 ? Noir.red : Noir.amber
                 out.append(HeaderChip(id: "event-\(e.kind)", symbol: k.symbol, text: k.title, colour: colour,
                                       note: InfoNote(title: k.title, text: k.blurb + "\n\nRuns until day \(e.ends)." + (k.police > 1 ? " Police stops are \(Int(((k.police - 1) * 100).rounded()))% more likely here." : ""), symbol: k.symbol, tint: colour)))
             }
@@ -665,6 +665,8 @@ private struct MarketList: View {
 
     let s: GameState
     var part: Part = .all
+    /// Taller rows when a tall screen has room for them.
+    var rowPad: CGFloat = 9
     var onTap: (Int) -> Void
     @AppStorage("seenTips") private var seenTips = false
 
@@ -686,6 +688,7 @@ private struct MarketList: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 14, tint: Noir.amber)
                 }
+                if part == .briefing { WhatsOnCard(s: s) }
             }
             .padding(.horizontal, 16)
             .padding(.top, part == .market ? 8 : 0)
@@ -770,7 +773,7 @@ private struct MarketList: View {
 
                 VStack(spacing: 0) {
                     ForEach(Catalog.goods) { g in
-                        MarketRow(s: s, good: g)
+                        MarketRow(s: s, good: g, pad: rowPad)
                             .contentShape(Rectangle())
                             .onTapGesture {
                                 Audio.shared.buzz(.tap)
@@ -836,6 +839,7 @@ private struct BagCard: View {
 private struct MarketRow: View {
     let s: GameState
     let good: Good
+    var pad: CGFloat = 9
 
     var body: some View {
         let m = s.markets[s.city]
@@ -883,7 +887,7 @@ private struct MarketRow: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, pad)
         .opacity(dry && owned == 0 ? 0.45 : 1)
         .accessibilityElement(children: .combine)
     }
@@ -986,5 +990,42 @@ private struct SheetChromeUnlessSettings: ViewModifier {
     let panel: Panel
     @ViewBuilder func body(content: Content) -> some View {
         if panel == .settings { content.macSheetSize() } else { content.macSheet() }
+    }
+}
+
+/// Wide screens: city events coming up, and where the rival stands, in the space under the briefing.
+private struct WhatsOnCard: View {
+    let s: GameState
+
+    var body: some View {
+        let events = Engine.upcomingEvents(s)
+        VStack(alignment: .leading, spacing: 8) {
+            Label("What’s on", systemImage: "calendar")
+                .font(Noir.label(10)).tracking(1.4).textCase(.uppercase)
+                .foregroundStyle(Noir.green)
+            if events.isEmpty {
+                Text("Nothing announced. NOIRNET will flag festivals, strikes and crackdowns two nights ahead.")
+                    .font(Noir.ui(12)).foregroundStyle(Noir.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(events.enumerated()), id: \.offset) { _, e in
+                if let k = Engine.CityEventKind(e.kind) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: k.symbol).font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(k.police >= 1.5 ? Noir.red : Noir.amber).frame(width: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Engine.describe(e, today: s.day)).font(Noir.ui(13, weight: .semibold)).foregroundStyle(Noir.paper)
+                            Text(k.blurb).font(Noir.ui(11)).foregroundStyle(Noir.silver).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            if let line = Engine.rivalSummary(s) {
+                Rectangle().fill(Noir.rule).frame(height: 1)
+                Label(line, systemImage: "person.fill.questionmark")
+                    .font(Noir.ui(12, weight: .semibold)).foregroundStyle(s.rival?.beaten == true || s.rival?.truce == true ? Noir.green : Noir.red)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14, tint: Noir.green)
     }
 }

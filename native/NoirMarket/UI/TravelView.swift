@@ -126,7 +126,7 @@ struct TravelView: View {
                             }
                             if let e = (s.cityEvents ?? []).first(where: { $0.city == c.id && $0.ends >= s.day }), let k = Engine.CityEventKind(e.kind) {
                                 Label(e.starts > s.day ? "\(k.title.uppercased()) FROM DAY \(e.starts)" : "\(k.title.uppercased()) · TILL DAY \(e.ends)", systemImage: k.symbol)
-                                    .font(Noir.label(8)).tracking(1).foregroundStyle(k.police > 1 ? Noir.red : Noir.amber)
+                                    .font(Noir.label(8)).tracking(1).foregroundStyle(k.police >= 1.5 ? Noir.red : Noir.amber)
                             }
                             if Engine.offLimits(s, c.id) {
                                 Text("PAID TO STAY OUT · THEY’LL COME FOR YOU").font(Noir.label(8)).tracking(1).foregroundStyle(Noir.red)
@@ -315,7 +315,7 @@ private struct DestinationCard: View {
             ForEach(Array((s.cityEvents ?? []).filter { $0.city == dest && $0.ends >= s.day }.enumerated()), id: \.offset) { _, e in
                 if let k = Engine.CityEventKind(e.kind) {
                     Label("\(k.title) \(e.starts > s.day ? "from day \(e.starts)" : "until day \(e.ends)"). \(k.blurb)", systemImage: k.symbol)
-                        .font(Noir.type(12)).foregroundStyle(k.police > 1 ? Noir.red : Noir.amber)
+                        .font(Noir.type(12)).foregroundStyle(k.police >= 1.5 ? Noir.red : Noir.amber)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
