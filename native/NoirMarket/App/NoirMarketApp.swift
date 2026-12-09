@@ -304,6 +304,13 @@ struct RootView: View {
                 s.encounters = [.trouble(t)]
             }
         }
+        if args.contains("-skint") {
+            store.act { s in s.cash = 120; s.bank = 0; s.carry = s.carry.map { _ in 0 }; s.vault = s.vault.map { $0.map { _ in 0 } }; s.loans = [] }
+        }
+        if args.contains("-coppers") {
+            store.act { s in s.report = DayReport(day: s.day, city: s.city, travelled: false, headline: "", story: "Quiet night.", lines: ["You keep your head down."], checks: nil)
+                s.encounters = [.police(Engine.policeStop(&s, airport: false))] }
+        }
         if args.contains("-event") {
             store.act { s in
                 s.cityEvents = [CityEvent(kind: "festival", city: s.city, starts: s.day, ends: s.day + 2),

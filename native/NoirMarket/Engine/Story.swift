@@ -374,3 +374,78 @@ extension Engine {
         }
     }
 }
+
+// MARK: Skint, and what NOIRNET smells on the wind
+
+extension Engine {
+    /// Properly broke: can't afford a single unit of anything here, nothing in the bag, the bank or any stash.
+    static func isSkint(_ s: GameState) -> Bool {
+        guard s.over == nil, s.pendingEnding != true, mode(s) != .ironman, mode(s) != .tutorial else { return false }
+        guard carried(s) == 0, s.bank == 0, !s.vault.contains(where: { $0.contains { $0 > 0 } }) else { return false }
+        guard s.markets.indices.contains(s.city), let cheapest = s.markets[s.city].price.filter({ $0 > 0 }).min() else { return false }
+        return s.cash < cheapest
+    }
+
+    /// The first lender who'll still take your call, and a sensible amount to get you trading again.
+    static func skintOffer(_ s: GameState) -> (lender: Int, amount: Int)? {
+        guard let l = Catalog.lenders.first(where: { l in !s.loans.contains { $0.lender == l.id } }) else { return nil }
+        let cheapest = s.markets[s.city].price.filter { $0 > 0 }.min() ?? 500
+        let want = max(2_000, ((cheapest * 12) / 500 + 1) * 500)
+        return (l.id, min(lenderLimit(s, l), want))
+    }
+
+    static func skintWarning(_ s: GameState, lender: Int, amount: Int) -> String {
+        let l = Catalog.lenders[lender]
+        let lines = [
+            "Your wallet is emptier than a copper’s notebook. {name} will lend you {amount}. The paperwork is a handshake, the interest is {rate}%, and the late fee is your kneecaps.",
+            "Skint. {name} offers {amount} with a smile that has a few gaps in it. Pay it back by day {day}, or learn some new ways to say “ouch”.",
+            "{name} says it’s a loan, not a gift. He says it twice, slowly, while holding a hammer. {amount}, due day {day}, {rate}% on top.",
+            "You can’t afford a single bag of anything. {name} can fix that: {amount} now, {rate}% interest, and a lifelong fear of the doorbell.",
+            "Good news: {name} believes in you. Bad news: he believes in you to the tune of {amount} at {rate}%, and he knows where your nan lives.",
+        ]
+        return lines[(s.day + lender) % lines.count]
+            .replacingOccurrences(of: "{name}", with: l.name)
+            .replacingOccurrences(of: "{amount}", with: Money.gbp(amount))
+            .replacingOccurrences(of: "{rate}", with: "\(Int(l.rate * 100))")
+            .replacingOccurrences(of: "{day}", with: "\(s.day + l.term)")
+    }
+
+    /// A cheeky NOIRNET hint at what's waiting outside, instead of a dry alert.
+    static func noirnetHint(_ s: GameState, _ e: Encounter) -> String {
+        func pick(_ a: [String]) -> String { a[(s.day * 7 + s.city) % a.count] }
+        switch e {
+        case .police(let p) where p.airport:
+            return pick(["the sniffer dog at arrivals looks very, very pleased to see you.",
+                         "a customs officer is snapping on a rubber glove. slowly. while making eye contact.",
+                         "faint whiff of bacon by passport control. it isn’t the café."])
+        case .police:
+            return pick(["faint whiff of bacon in the air. somebody’s frying, and it isn’t breakfast.",
+                         "oink oink. a pair of very shiny boots just stopped walking.",
+                         "blue lights bouncing off a shop window. probably a disco. probably.",
+                         "someone round the corner just said “evening all” with a straight face.",
+                         "smells like a full english out there. hold the eggs. the pigs are about."])
+        case .trouble(let t):
+            if t.payback != nil {
+                return "someone’s been asking for you by name. and surname. and your mum’s postcode."
+            }
+            if t.crew != nil || t.attacker >= 4 {
+                return pick(["a car with no number plate has done three laps of the block. slowly.",
+                             "the local crew are leaning on a wall like they own it. they might."])
+            }
+            switch t.attacker {
+            case 0: return pick(["someone outside is asking everyone for “a quid for the bus”. the bus stopped running in 2009.",
+                                 "a twitchy bloke in one sock is eyeing up your pockets."])
+            case 1: return pick(["a gang of lads in matching tracksuits, sharing one can of cider and a plan.",
+                                 "smells of lynx africa and bad decisions. lads incoming."])
+            case 2: return pick(["four hoods, zero smiles. they’ve stopped pretending to wait for a taxi.",
+                                 "somebody’s knuckles are cracking. lots of somebodies."])
+            default: return pick(["the alley’s gone very quiet. lots of footsteps, no voices.",
+                                  "a whole firm is coming down the road, and they didn’t bring a ball."])
+            }
+        case .collector(let c):
+            let name = s.loans.first(where: { $0.id == c.loan }).map { Catalog.lenders[$0.lender].name } ?? "your lender"
+            return pick(["\(name.lowercased()) doesn’t send reminder letters. there’s a knock at the door.",
+                         "a heavy van just parked outside. \(name.lowercased()) wants a word. several, actually."])
+        }
+    }
+}

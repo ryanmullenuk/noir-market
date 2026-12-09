@@ -78,8 +78,9 @@ private struct Newspaper: View {
             add("WIRE", parts.count > 1 ? "\(parts[0]) // \(parts[1].trimmingCharacters(in: .whitespaces))" : line, Noir.green)
         }
         for line in report.lines { add("YOU", line, Noir.paper) }
-        if !s.encounters.isEmpty {
-            add("ALERT", "movement detected near your position. respond now.", Noir.red)
+        if let e = s.encounters.first {
+            add("ALERT", Engine.noirnetHint(s, e), Noir.red)
+            add("ALERT", "respond now.", Noir.red)
         }
         add(">", "end of transmission", Noir.dim)
         return out

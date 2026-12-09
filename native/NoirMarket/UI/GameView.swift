@@ -14,6 +14,7 @@ struct GameView: View {
     @State private var trade: Int?
     @State private var help: StatHelp?
     @State private var note: InfoNote?
+    @State private var skintSeenDay = 0
     @State private var tour = Tour.shared
     /// Two-column layout on wide screens (the iPhone Duo unfolded).
     @State private var wide = false
@@ -172,6 +173,11 @@ struct GameView: View {
                         icon: help?.symbol ?? "info.circle.fill",
                         tint: help.map { Noir.rag($0.value(s), highIsGood: $0.highIsGood) } ?? Noir.amber,
                         actions: [DialogAction(title: "Got it", kind: .secondary)])
+            .noirDialog(isPresented: Binding(get: { skintPrompt(s) != nil }, set: { if !$0 { skintSeenDay = s.day } }),
+                        title: "Skint",
+                        message: skintPrompt(s).map { Engine.skintWarning(s, lender: $0.lender, amount: $0.amount) } ?? "",
+                        icon: "sterlingsign.circle.fill", tint: Noir.red,
+                        actions: skintActions(s))
             .noirDialog(isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } }),
                         title: note?.title ?? "", message: note?.text ?? "",
                         icon: note?.symbol ?? "info.circle.fill", tint: note?.tint ?? Noir.amber,
@@ -179,6 +185,26 @@ struct GameView: View {
         } else {
             Color.black.onAppear { onQuit() }
         }
+    }
+
+    /// Out of money and nothing to sell: offer a loan, once a day, when nothing else is on screen.
+    private func skintPrompt(_ s: GameState) -> (lender: Int, amount: Int)? {
+        guard skintSeenDay != s.day, panel == nil, trade == nil, !overlayNeeded, s.call == nil, s.dilemma == nil,
+              s.raid?.seen != false, !tour.active, Engine.isSkint(s) else { return nil }
+        return Engine.skintOffer(s)
+    }
+
+    private func skintActions(_ s: GameState) -> [DialogAction] {
+        guard let o = skintPrompt(s) else { return [] }
+        let name = Catalog.lenders[o.lender].name
+        return [
+            DialogAction(title: "Borrow \(Money.gbp(o.amount)) from \(name)", kind: .danger) {
+                skintSeenDay = s.day
+                store.act { try Engine.borrow(&$0, lender: o.lender, amount: o.amount) }
+            },
+            DialogAction(title: "See all lenders", kind: .secondary) { skintSeenDay = s.day; panel = .money },
+            DialogAction(title: "I’ll manage", kind: .secondary) { skintSeenDay = s.day },
+        ]
     }
 
     private var overlayNeeded: Bool {
