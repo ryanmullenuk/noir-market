@@ -60,7 +60,6 @@
 			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
 			dstSubfolderSpec = 16;
 			files = (
-				A100000000000000000000A1 /* NoirMarketWatch.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -189,7 +188,6 @@
 			);
 			dependencies = (
 				A10000000000000000000025 /* PBXTargetDependency */,
-				A10000000000000000000027 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000040 /* NoirMarket */,
