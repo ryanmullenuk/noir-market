@@ -30,7 +30,7 @@ extension View {
     /// Full-screen cover on iPhone; on the Mac, the same content fills the window over the game.
     @ViewBuilder func coverScreen<Content: View>(isPresented: Bool, @ViewBuilder content: @escaping () -> Content) -> some View {
         #if os(iOS)
-        fullScreenCover(isPresented: .constant(isPresented), content: content)
+        fullScreenCover(isPresented: .constant(isPresented)) { content().modifier(TabletType()) }
         #else
         overlay {
             if isPresented {
@@ -127,7 +127,7 @@ extension View {
     /// A full-screen panel on iOS; on the Mac a sheet, as before.
     @ViewBuilder func fullPanel<Item: Identifiable, Content: View>(item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Content) -> some View {
         #if os(iOS)
-        fullScreenCover(item: item, content: content)
+        fullScreenCover(item: item) { content($0).modifier(TabletType()) }
         #else
         self
         #endif

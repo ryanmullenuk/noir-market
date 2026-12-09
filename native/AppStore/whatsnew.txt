@@ -1,7 +1,10 @@
-NEW IN 1.2: NOW iPHONE DUO COMPATIBLE
+NEW IN 1.3: RIVALS, RECKONINGS AND iPAD
 
-• Unfold your iPhone Duo and Noir Market fills the whole inner screen: your stats, bag and street news on the left, the full market on the right.
-• Built for the big display: a widescreen title, Travel with the map and city list side by side, and full-screen Stash, Money, Black Market, Street and NOIRNET.
-• On the Duo, a new Your Bag card shows what you're carrying, what it's worth tonight and your profit, without opening a trade.
-• Fold it shut and the game carries on as normal on the cover screen.
-• A bigger, centred Redhead Games intro and small fixes.
+• Now on iPad, with a two-column layout built for the big screen.
+• Daily Challenge twists: every day brings a new rule for everyone, like a police strike, small pockets or a rival on the rush. Keep your streak going.
+• Your rival holds a grudge. Push them and they hit back: torched lock-ups, hijacked shipments, a price on your head. Eventually they call a meeting.
+• Callers remember you. Tips that came good, tips that didn't, and whether you paid.
+• City events announced on NOIRNET two nights ahead: festivals, dock strikes, police operations and more.
+• Three new endings: take over the city, leave the country, or turn informant.
+• New music that shifts with the heat, plus haptics when you trade.
+• Home Screen and Lock Screen widget, Apple Watch call alerts, and iCloud sync between iPhone, iPad and Mac.

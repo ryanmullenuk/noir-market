@@ -11,6 +11,7 @@ let items: [(String, String, UInt32)] = [
     ("survive_long", "calendar.badge.plus", 0x29FF85), ("daily_done", "sun.max.fill", 0xF5BD4D), ("tutorial", "graduationcap.fill", 0x29FF85),
     ("turf_war", "flag.fill", 0xFF4D4D), ("front", "storefront.fill", 0xF5BD4D), ("contract", "doc.text.fill", 0xF5BD4D),
     ("spain", "sun.horizon.fill", 0xF5BD4D), ("last_score", "suitcase.fill", 0xFF4D4D), ("raided", "light.beacon.max.fill", 0xFFE600),
+    ("rival_beaten", "person.fill.xmark", 0xFF4D4D), ("kingpin", "crown.fill", 0xFF4D4D), ("fled", "airplane.departure", 0x29FF85), ("grass", "bird.fill", 0xF5BD4D),
 ]
 func col(_ h: UInt32, _ a: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat((h >> 16) & 0xFF) / 255, green: CGFloat((h >> 8) & 0xFF) / 255, blue: CGFloat(h & 0xFF) / 255, alpha: a)

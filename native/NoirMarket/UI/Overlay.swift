@@ -894,6 +894,8 @@ private struct EndingChoice: View {
                     .padding(.bottom, 30)
                 }
                 .padding(24)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             FilmGrain()
         }

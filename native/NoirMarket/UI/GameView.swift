@@ -116,6 +116,7 @@ struct GameView: View {
             // Phones get sheets; the unfolded Duo opens each panel across the whole screen.
             .sheet(item: Binding(get: { fullPanels ? nil : panel }, set: { panel = $0 })) { p in
                 panelView(p)
+                    .modifier(TabletType())
                     .presentationDragIndicator(.visible)
                     .presentationBackground(Noir.ink)
                     .modifier(SheetChromeUnlessSettings(panel: p))
@@ -150,6 +151,7 @@ struct GameView: View {
             }
             .sheet(item: Binding(get: { trade.map(TradeID.init) }, set: { trade = $0?.id })) { t in
                 TradeSheet(good: t.id)
+                    .modifier(TabletType())
                     .buttonStyle(.plain)
                     .readableWidth(background: Noir.coal)
                     .presentationDetents(wide ? [.large] : [.fraction(0.68), .large])
