@@ -5,6 +5,7 @@ struct Overlay: View {
     var onQuit: () -> Void
     var onNewGame: () -> Void = {}
     @Environment(GameStore.self) private var store
+    @State private var wastedDone = false
 
     var body: some View {
         ZStack {
@@ -14,6 +15,11 @@ struct Overlay: View {
                         withAnimation(.easeInOut(duration: 0.35)) { store.clearReport() }
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity), removal: .opacity))
+                } else if let over = s.over, over.died, !wastedDone {
+                    WastedView(title: s.outcome?.title ?? "Lights Out", text: s.outcome?.text ?? over.epitaph) {
+                        withAnimation(.easeInOut(duration: 0.6)) { wastedDone = true; store.clearOutcome() }
+                    }
+                    .transition(.opacity)
                 } else if let outcome = s.outcome {
                     OutcomeView(outcome: outcome) {
                         withAnimation(.easeInOut(duration: 0.3)) { store.clearOutcome() }
@@ -33,6 +39,7 @@ struct Overlay: View {
         }
         .animation(.easeInOut(duration: 0.3), value: store.state?.report)
         .animation(.easeInOut(duration: 0.3), value: store.state?.outcome)
+        .onChange(of: store.state?.over == nil) { _, alive in if alive { wastedDone = false } }
     }
 }
 
@@ -408,7 +415,7 @@ private struct EncounterView: View {
         }
         if c == .beating { Audio.shared.play(.knuckles, volume: 0.8) }
         store.act { try Engine.resolve(&$0, c) }
-        if let o = store.state?.outcome { Audio.shared.buzz(o.good ? .success : .danger) }
+        if let o = store.state?.outcome, store.state?.over?.died != true { Audio.shared.buzz(o.good ? .success : .danger) }
         if (store.state?.health ?? health) < health { Audio.shared.play(.thud, volume: 0.8) }
     }
 }
@@ -592,6 +599,66 @@ private struct Fog: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+// MARK: Wasted
+
+/// You died. A red slam before the flatline screen, so it lands as a shock.
+private struct WastedView: View {
+    let title: String
+    let text: String
+    var onDone: () -> Void
+    @State private var hit = false
+    @State private var settle = false
+    @State private var canGo = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            Noir.red.opacity(hit ? 0.55 : 1).ignoresSafeArea()
+            RadialGradient(colors: [.clear, .black.opacity(0.85)], center: .center, startRadius: 80, endRadius: 520)
+                .ignoresSafeArea()
+            VStack(spacing: 22) {
+                Spacer()
+                Text("WASTED")
+                    .font(Noir.display(96)).tracking(6)
+                    .minimumScaleFactor(0.5).lineLimit(1)
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.9), radius: 0, x: 4, y: 4)
+                    .shadow(color: Noir.red, radius: 24)
+                    .scaleEffect(hit ? 1 : (reduceMotion ? 1 : 3.2))
+                    .rotationEffect(.degrees(settle || reduceMotion ? -4 : 0))
+                    .opacity(hit ? 1 : 0)
+                VStack(spacing: 10) {
+                    Text(title.uppercased()).font(Noir.type(15)).tracking(3).foregroundStyle(.white.opacity(0.8))
+                    Text(text).font(Noir.type(17)).foregroundStyle(.white)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: 520)
+                .opacity(settle ? 1 : 0)
+                Spacer()
+                Text("Tap to continue").font(Noir.type(14)).foregroundStyle(.white.opacity(0.7))
+                    .opacity(canGo ? 1 : 0)
+            }
+            .padding(28)
+            FilmGrain()
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if canGo { onDone() } }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Wasted. \(title). \(text)")
+        .task {
+            Audio.shared.play(.boom, volume: 1)
+            Audio.shared.wastedHaptic()
+            withAnimation(.easeIn(duration: 0.18)) { hit = true }
+            try? await Task.sleep(for: .milliseconds(450))
+            Audio.shared.play(.lose, volume: 0.9)
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.4)) { settle = true }
+            try? await Task.sleep(for: .milliseconds(1200))
+            withAnimation { canGo = true }
+        }
     }
 }
 

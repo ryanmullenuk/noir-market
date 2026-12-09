@@ -204,6 +204,20 @@ final class Audio {
         #endif
     }
 
+    /// WASTED: three hard hits and a long, heavy rumble. Deliberately brutal.
+    func wastedHaptic() {
+        #if os(iOS)
+        var events = [tick(0, 1.0, 1.0), tick(0.12, 1.0, 0.8), tick(0.24, 1.0, 1.0)]
+        events.append(CHHapticEvent(eventType: .hapticContinuous,
+                                    parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
+                                                 CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.3)],
+                                    relativeTime: 0.36, duration: 0.9))
+        events.append(tick(1.4, 1.0, 1.0))
+        playPattern(events)
+        if !CHHapticEngine.capabilitiesForHardware().supportsHaptics { buzz(.danger) }
+        #endif
+    }
+
     enum Buzz { case tap, success, warning, danger }
 
     func buzz(_ kind: Buzz) {

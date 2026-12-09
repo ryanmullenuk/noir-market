@@ -307,6 +307,13 @@ struct RootView: View {
         if args.contains("-skint") {
             store.act { s in s.cash = 120; s.bank = 0; s.carry = s.carry.map { _ in 0 }; s.vault = s.vault.map { $0.map { _ in 0 } }; s.loans = [] }
         }
+        if args.contains("-lenderkill") {
+            store.act { s in
+                s.report = nil; s.call = nil; s.cash = 0; s.health = 5
+                s.loans = [Loan(id: 99, lender: 1, principal: 5_000, rate: 0.2, startDay: max(1, s.day - 3), due: s.day, term: 3)]
+                s.encounters = [.collector(Collector(loan: 99, owed: 6_000))]
+            }
+        }
         if args.contains("-coppers") {
             store.act { s in s.report = DayReport(day: s.day, city: s.city, travelled: false, headline: "", story: "Quiet night.", lines: ["You keep your head down."], checks: nil)
                 s.encounters = [.police(Engine.policeStop(&s, airport: false))] }

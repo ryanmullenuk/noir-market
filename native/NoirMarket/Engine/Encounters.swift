@@ -56,13 +56,14 @@ extension Engine {
     static func resolve(_ s: inout GameState, _ choice: Choice) throws -> Outcome {
         guard let encounter = s.encounters.first else { throw Failure.invalid("Nothing to resolve.") }
         var keep = false
-        let outcome: Outcome
+        var outcome: Outcome
         switch encounter {
         case .police(let stop): (outcome, keep) = try police(&s, stop, choice)
         case .trouble(let t): (outcome, keep) = try trouble(&s, t, choice)
         case .collector(let c): outcome = try collector(&s, c, choice)
         }
         if !keep, !s.encounters.isEmpty { s.encounters.removeFirst() }
+        if s.health <= 0 { outcome = deathOutcome(s, encounter) }
         s.outcome = outcome
         checkEnd(&s)
         return outcome
@@ -340,6 +341,25 @@ extension Engine {
             return Outcome(title: "A Reminder", text: "\(name) sends his regards, mostly to your ribs. \(hurt)% health gone. Two days to find the money.", good: false)
         default:
             throw Failure.invalid("Not an option.")
+        }
+    }
+
+    /// The last thing you see. Replaces whatever the encounter would have said ("two days to pay" and so on).
+    static func deathOutcome(_ s: GameState, _ encounter: Encounter) -> Outcome {
+        switch encounter {
+        case .police:
+            return Outcome(title: "Lights Out", text: "The return fire finds you first. The paperwork, for once, is somebody else’s problem.", good: false)
+        case .collector(let c):
+            let name = s.loans.first { $0.id == c.loan }.map { Catalog.lenders[$0.lender].name } ?? "The lender"
+            return Outcome(title: "Debt Settled", text: "\(name)’s lads were only meant to leave a reminder. They got carried away. The debt dies with you, which is the one bit of good news.", good: false)
+        case .trouble(let t):
+            if t.showdown == true, let r = s.rival {
+                return Outcome(title: "Lights Out", text: "\(r.name) walks away from the car park. You don’t.", good: false)
+            }
+            if let crew = t.crew {
+                return Outcome(title: "Lights Out", text: "The \(crew) make an example of you. People will talk about it for weeks.", good: false)
+            }
+            return Outcome(title: "Lights Out", text: "You took one swing too many.", good: false)
         }
     }
 
