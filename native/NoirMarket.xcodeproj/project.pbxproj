@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		A100000000000000000000A0 /* NoirMarketWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* NoirMarketWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		A100000000000000000000A1 /* NoirMarketWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A10000000000000000000034 /* NoirMarketWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,13 +31,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000013;
 			remoteInfo = NoirMarketWidget;
-		};
-		A10000000000000000000026 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A10000000000000000000001 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A10000000000000000000014;
-			remoteInfo = NoirMarketWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -426,12 +418,6 @@
 			platformFilter = ios;
 			target = A10000000000000000000013 /* NoirMarketWidget */;
 			targetProxy = A10000000000000000000024 /* PBXContainerItemProxy */;
-		};
-		A10000000000000000000027 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			platformFilter = ios;
-			target = A10000000000000000000014 /* NoirMarketWatch */;
-			targetProxy = A10000000000000000000026 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 

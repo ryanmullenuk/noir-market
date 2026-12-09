@@ -604,45 +604,61 @@ private struct Fog: View {
 
 // MARK: Wasted
 
-/// You died. A red slam before the flatline screen, so it lands as a shock.
+/// You died. The same NOIRNET terminal as the case file, hit with a red flash so it lands as a shock.
 private struct WastedView: View {
     let title: String
     let text: String
     var onDone: () -> Void
     @State private var hit = false
-    @State private var settle = false
+    @State private var flash = true
+    @State private var glitch = false
+    @State private var shown = false
     @State private var canGo = false
+    @State private var cursor = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let tint = Noir.red
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            Noir.red.opacity(hit ? 0.55 : 1).ignoresSafeArea()
-            RadialGradient(colors: [.clear, .black.opacity(0.85)], center: .center, startRadius: 80, endRadius: 520)
-                .ignoresSafeArea()
-            VStack(spacing: 22) {
-                Spacer()
-                Text("WASTED")
-                    .font(Noir.display(96)).tracking(6)
-                    .minimumScaleFactor(0.5).lineLimit(1)
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.9), radius: 0, x: 4, y: 4)
-                    .shadow(color: Noir.red, radius: 24)
-                    .scaleEffect(hit ? 1 : (reduceMotion ? 1 : 3.2))
-                    .rotationEffect(.degrees(settle || reduceMotion ? -4 : 0))
-                    .opacity(hit ? 1 : 0)
-                VStack(spacing: 10) {
-                    Text(title.uppercased()).font(Noir.type(15)).tracking(3).foregroundStyle(.white.opacity(0.8))
-                    Text(text).font(Noir.type(17)).foregroundStyle(.white)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Noir.ink.ignoresSafeArea()
+            RadialGradient(colors: [tint.opacity(0.22), .clear], center: .top, startRadius: 10, endRadius: 560).ignoresSafeArea()
+            Scanlines().ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    Circle().fill(tint).frame(width: 8, height: 8).glow(tint, radius: 6)
+                    Text("NOIRNET").font(Noir.display(22)).foregroundStyle(tint)
+                    Text("// SIGNAL LOST").font(Noir.label(10)).tracking(1.2).foregroundStyle(tint.opacity(0.7))
+                    Spacer()
                 }
-                .frame(maxWidth: 520)
-                .opacity(settle ? 1 : 0)
                 Spacer()
-                Text("Tap to continue").font(Noir.type(14)).foregroundStyle(.white.opacity(0.7))
-                    .opacity(canGo ? 1 : 0)
+                Text("WASTED.")
+                    .font(Noir.title(84)).minimumScaleFactor(0.5).lineLimit(1)
+                    .foregroundStyle(tint)
+                    .shadow(color: tint.opacity(0.8), radius: 18)
+                    .offset(x: glitch ? 5 : 0)
+                    .scaleEffect(hit || reduceMotion ? 1 : 2.4, anchor: .leading)
+                    .opacity(hit ? 1 : 0)
+                Rectangle().fill(tint.opacity(0.35)).frame(height: 1).padding(.vertical, 16)
+                VStack(alignment: .leading, spacing: 10) {
+                    (Text("[CAUSE] ").foregroundStyle(tint.opacity(0.85)) + Text(title.uppercased()).foregroundStyle(tint))
+                    (Text("[STATUS] ").foregroundStyle(tint.opacity(0.85)) + Text("FLATLINING").foregroundStyle(tint))
+                    Text(text).foregroundStyle(Noir.paper).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(Noir.ui(15))
+                .opacity(shown ? 1 : 0)
+                Spacer()
+                HStack(spacing: 0) {
+                    Text("> tap to continue ").foregroundStyle(Noir.dim)
+                    Text(cursor ? "█" : " ").foregroundStyle(tint)
+                }
+                .font(Noir.ui(13))
+                .opacity(canGo ? 1 : 0)
             }
-            .padding(28)
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(24)
+
+            tint.opacity(flash ? 0.85 : 0).ignoresSafeArea().allowsHitTesting(false)
             FilmGrain()
         }
         .contentShape(Rectangle())
@@ -652,12 +668,20 @@ private struct WastedView: View {
         .task {
             Audio.shared.play(.boom, volume: 1)
             Audio.shared.wastedHaptic()
-            withAnimation(.easeIn(duration: 0.18)) { hit = true }
-            try? await Task.sleep(for: .milliseconds(450))
+            withAnimation(.easeIn(duration: 0.15)) { hit = true }
+            withAnimation(.easeOut(duration: 0.7)) { flash = false }
+            for _ in 0..<3 where !reduceMotion {
+                try? await Task.sleep(for: .milliseconds(70)); glitch.toggle()
+            }
+            glitch = false
+            try? await Task.sleep(for: .milliseconds(250))
             Audio.shared.play(.lose, volume: 0.9)
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.4)) { settle = true }
-            try? await Task.sleep(for: .milliseconds(1200))
+            withAnimation(.easeOut(duration: 0.4)) { shown = true }
+            try? await Task.sleep(for: .milliseconds(1100))
             withAnimation { canGo = true }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500)); cursor.toggle()
+            }
         }
     }
 }
