@@ -776,8 +776,22 @@ private struct RivalCard: View {
                 }
             }
             if rival.beaten {
-                Text("Finished. You took every city they had.").font(Noir.ui(12)).foregroundStyle(Noir.silver)
+                Text("Finished. They won’t be back.").font(Noir.ui(12)).foregroundStyle(Noir.silver)
+            } else if rival.truce == true {
+                Text("Truce. They keep " + rival.cities.map { Catalog.cities[$0].name }.joined(separator: ", ") + " and leave you alone. Selling in their cities still pays 10% less.")
+                    .font(Noir.ui(12)).foregroundStyle(Noir.silver)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
+                let g = rival.grudge ?? 0
+                HStack(spacing: 8) {
+                    Text("GRUDGE").font(Noir.label(10)).tracking(1.2).foregroundStyle(Noir.dim)
+                    ProgressView(value: Double(g), total: 100).tint(g >= 45 ? Noir.red : Noir.amber)
+                    Text(Engine.grudgeWord(g)).font(Noir.ui(11, weight: .semibold)).foregroundStyle(g >= 45 ? Noir.red : Noir.amber)
+                }
+                if g >= 40 {
+                    Text("At this level they hit back: lock-ups, shipments, the police, a price on your head. Push it far enough and they’ll call a meeting.")
+                        .font(Noir.ui(10)).foregroundStyle(Noir.dim).fixedSize(horizontal: false, vertical: true)
+                }
                 Text("Runs " + rival.cities.map { Catalog.cities[$0].name }.joined(separator: ", ") + ". Their dealers undercut you, so anything you sell in their cities pays 10% less. Buying isn’t affected. They move into a new city every few nights.")
                     .font(Noir.ui(12)).foregroundStyle(Noir.silver)
                     .fixedSize(horizontal: false, vertical: true)

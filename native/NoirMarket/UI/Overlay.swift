@@ -254,7 +254,7 @@ private struct EncounterView: View {
             FilmGrain()
         }
         .onAppear {
-            Audio.shared.buzz(.danger)
+            Audio.shared.troubleHaptic()
             switch encounter {
             case .police: Audio.shared.play(.siren, volume: 0.35)
             case .collector: Audio.shared.play(.knuckles, volume: 0.8)
@@ -635,7 +635,7 @@ private struct CaseClosed: View {
 
     /// A good run: alive, not raided or busted, and up on the starting stake.
     private var good: Bool {
-        !over.died && !["raid", "scorefail", "jail", "quit"].contains(over.ending ?? "") && over.worth > 2_500
+        !over.died && !["raid", "scorefail", "jail", "quit", "fledfail", "toppled"].contains(over.ending ?? "") && over.worth > 2_500
     }
     private var tint: Color { good ? Noir.green : Noir.red }
 
@@ -666,8 +666,9 @@ private struct CaseClosed: View {
             add("LOWEST POINT", "Day \(low.day) · −\(Money.gbp(-low.amount)) · \(low.text)", Noir.red)
         } else if let worst = st.worstLoss, worst < 0 { add("WORST HIT", "−\(Money.gbp(-worst)) · \(st.worstLossText ?? "")", Noir.red) }
         if let r = s.rival {
-            add("RIVAL", r.beaten ? "\(r.name) · finished. You took every city." : "\(r.name) · still runs \(r.cities.count) \(r.cities.count == 1 ? "city" : "cities")", r.beaten ? Noir.green : Noir.amber)
+            add("RIVAL", r.beaten ? "\(r.name) · finished." : r.truce == true ? "\(r.name) · truce. They kept \(r.cities.count) \(r.cities.count == 1 ? "city" : "cities")." : "\(r.name) · still runs \(r.cities.count) \(r.cities.count == 1 ? "city" : "cities"), \(Engine.grudgeWord(r.grudge ?? 0).lowercased())", r.beaten ? Noir.green : Noir.amber)
         }
+        if let t = Engine.twist(s) { add("TWIST", t.title.uppercased() + " · " + t.detail, Noir.amber) }
         if let lost = st.totalLost, lost > 0 { add("TOTAL LOST", Money.gbp(lost), Noir.red) }
         add("BIGGEST SALE", Money.gbp(st.biggestSale))
         add("PEAK WORTH", Money.gbp(st.bestWorth))
@@ -697,7 +698,7 @@ private struct CaseClosed: View {
                     Text("// CASE FILE").font(Noir.label(10)).tracking(1.2).foregroundStyle(tint.opacity(0.7))
                     Spacer()
                 }
-                Text(good ? (over.ending == "spain" ? "RETIRED." : "CASE CLOSED.") : (over.died ? "FLATLINED." : over.ending == "quit" ? "BOTTLED IT." : "BUSTED."))
+                Text(Engine.verdictWord(over, good: good))
                     .font(Noir.title(46))
                     .foregroundStyle(tint)
                     .shadow(color: tint.opacity(0.6), radius: 14)
@@ -869,8 +870,8 @@ private struct EndingChoice: View {
                             withAnimation(.easeInOut(duration: 0.4)) { chosen = o.id }
                         } label: {
                             HStack(alignment: .top, spacing: 12) {
-                                GlowIcon(symbol: o.id == .spain ? "sun.horizon.fill" : o.id == .score ? "suitcase.fill" : "figure.walk",
-                                         color: o.id == .score ? Noir.red : o.id == .spain ? Noir.green : Noir.amber, size: 40, lit: o.available)
+                                GlowIcon(symbol: Engine.endingSymbol(o.id),
+                                         color: [.score, .kingpin].contains(o.id) ? Noir.red : [.spain, .flee].contains(o.id) ? Noir.green : Noir.amber, size: 40, lit: o.available)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(o.title.uppercased()).font(Noir.label(13)).tracking(1.2).foregroundStyle(o.available ? Noir.paper : Noir.dim)
                                     Text(o.detail).font(Noir.ui(12)).foregroundStyle(Noir.silver).fixedSize(horizontal: false, vertical: true)
@@ -1039,7 +1040,7 @@ private struct ShareCard: View {
                 Spacer()
                 Text("DAY \(min(s.day, s.maxDay))/\(s.maxDay)").font(Noir.label(9)).tracking(1.2).foregroundStyle(Color.white.opacity(0.5))
             }
-            Text(good ? (over.ending == "spain" ? "RETIRED." : "CASE CLOSED.") : (over.died ? "FLATLINED." : over.ending == "quit" ? "BOTTLED IT." : "BUSTED."))
+            Text(Engine.verdictWord(over, good: good))
                 .font(Noir.title(40)).foregroundStyle(tint)
             Text(Money.gbp(over.worth)).font(Noir.mono(30)).foregroundStyle(Color.white)
             if let worth = s.stats.worthByDay, worth.count > 2 {

@@ -47,7 +47,7 @@ enum Engine {
     }
 
     static func capacity(_ s: GameState) -> Int {
-        Catalog.baseCarry + s.bags.reduce(0) { $0 + Catalog.bags[$1].slots }
+        Catalog.baseCarry + s.bags.reduce(0) { $0 + Catalog.bags[$1].slots } - (twist(s) == .smallPockets ? 10 : 0)
     }
 
     static func carried(_ s: GameState) -> Int { s.carry.reduce(0, +) }
@@ -171,6 +171,7 @@ enum Engine {
         if qty >= 40 { s.heat = min(100, s.heat + qty / 40) }
         addDirty(&s, value)
         raiseTurf(&s, by: max(1, qty / 6 + value / 15_000))
+        if rivalHolds(s, s.city), value >= 2_000 { raiseGrudge(&s, 2) }
         let profit = value - basis
         record(&s, profit, "Sold \(qty) \(Catalog.goods[good].name) in \(Catalog.cities[s.city].name)")
         award(&s, "first_sale")
@@ -434,6 +435,7 @@ enum Engine {
 
     static func rollInformants(_ s: inout GameState) {
         s.informantPrice = Catalog.informants.map { s.rng.int($0.cost.lowerBound, $0.cost.upperBound) / 10 * 10 }
+        if twist(s) == .snitchWeek { s.informantPrice = s.informantPrice.map { max(10, $0 / 2 / 10 * 10) } }
         s.informantUsed = [false, false, false]
     }
 
@@ -519,11 +521,11 @@ enum Engine {
     /// Rolls whether someone rings tonight. Snitches call cheap when they're desperate; unknown numbers are a gamble.
     static func maybeCall(_ s: inout GameState) {
         let loyal = (0..<3).map { Double(loyalty(s, $0)) }
-        let chance = 0.18 + loyal.reduce(0, +) / 300 * 0.12
+        let chance = (0.18 + loyal.reduce(0, +) / 300 * 0.12) * (twist(s) == .snitchWeek ? 2 : 1)
         guard s.call == nil, s.day < s.maxDay, mode(s) != .tutorial, s.rng.chance(chance) else { return }
         // Loyal snitches ring more; bitter ones stop calling.
         let caller = s.rng.pick(weights: loyal.map { max(0.05, $0 / 50) } + [2.0]) // 3 = someone from your contacts
-        let fee: Int, trust: Double
+        var fee: Int, trust: Double
         if caller < 3 {
             fee = max(20, s.informantPrice[caller] / 2 / 10 * 10)
             trust = Engine.trust(s, caller)
@@ -540,7 +542,9 @@ enum Engine {
             let pick = fresh.isEmpty ? s.rng.int(0, Press.randomContacts.count - 1) : fresh[s.rng.int(0, fresh.count - 1)]
             contact = pick
             s.recentContacts = Array((recent + [pick]).suffix(10))
-            line = Press.randomContacts[pick].line
+            // They remember you: their record sets the price, the tone and how far to trust them.
+            (fee, line) = contactPitch(&s, pick)
+            trust = contactTrust(s, pick)
         } else {
             let lines = Press.callOpeners[caller]
             line = lines[s.rng.int(0, lines.count - 1)]
@@ -573,7 +577,9 @@ enum Engine {
         s.stats.tipsBought += 1
         award(&s, "answered")
         changeLoyalty(&s, call.caller, 6)
-        let outcome = call.caller == 3 && s.rng.chance(0.15)
+        if let c = call.contact { updateContact(&s, c) { $0.paid += 1 } }
+        let known = call.contact.flatMap { contactRecord(s, $0) }.map { $0.paid > 1 && $0.stiffed == 0 } ?? false
+        let outcome = call.caller == 3 && s.rng.chance(known ? 0.04 : 0.15)
             ? Outcome(title: "Dead Line", text: "You send the money. The number stops working. Somewhere, someone is buying chips with it.", good: false)
             : makeTip(&s, informant: call.caller, trust: call.trust, title: callerName(call), contact: call.contact)
         s.call?.result = outcome
@@ -593,7 +599,8 @@ enum Engine {
             changeLoyalty(&s, call.caller, -30)
             outcome = stiffed(&s, call.caller, title: callerName(call))
         } else {
-            outcome = Outcome(title: "Line Dead", text: "“No money, no chat.” Click.", good: false)
+            if let c = call.contact { updateContact(&s, c) { $0.stiffed += 1 } }
+            outcome = Outcome(title: "Line Dead", text: "“No money, no chat.” Click. They won’t forget that.", good: false)
         }
         s.call?.result = outcome
         return outcome

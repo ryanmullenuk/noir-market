@@ -7,6 +7,7 @@ struct TitleView: View {
     var saveSummary: String? = nil
     var onContinue: () -> Void
     var onNewGame: () -> Void
+    var onDaily: () -> Void = {}
     var onHowTo: () -> Void
     var onSettings: () -> Void
     var onRecords: () -> Void
@@ -163,6 +164,7 @@ struct TitleView: View {
                                 if hasSave {
                                     Button("New Game", action: press("new", onNewGame)).buttonStyle(TitleOutlineButton())
                                 }
+                                DailyCard(action: press("daily", onDaily))
                                 HStack(spacing: 12) {
                                     Button("How to Play", action: press("how", onHowTo)).buttonStyle(TitleOutlineButton())
                                     Button("Records", action: press("records", onRecords)).buttonStyle(TitleOutlineButton())
@@ -243,6 +245,7 @@ struct TitleView: View {
                         if hasSave {
                             Button("New Game", action: press("new", onNewGame)).buttonStyle(TitleOutlineButton())
                         }
+                        DailyCard(action: press("daily", onDaily))
                         HStack(spacing: 12) {
                             Button("How to Play", action: press("how", onHowTo)).buttonStyle(TitleOutlineButton())
                             Button("Records", action: press("records", onRecords)).buttonStyle(TitleOutlineButton())
@@ -530,5 +533,42 @@ struct NeonSign: View {
     /// Tall condensed SF, for NOIR's outline.
     static func condensed(_ weight: PlatformFont.Weight) -> PlatformFont {
         PlatformFont.systemFont(ofSize: 100, weight: weight, width: .condensed)
+    }
+}
+
+/// Today's Daily Challenge on the title screen: the twist, your best today, your streak and when the next one starts.
+struct DailyCard: View {
+    var action: () -> Void
+
+    var body: some View {
+        let twist = DailyTwist.today
+        let best = DailyLog.best()
+        let streak = DailyLog.streak()
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: twist.symbol).font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Noir.amber).frame(width: 30)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TODAY’S DAILY · \(twist.title.uppercased())")
+                        .font(Noir.label(11)).tracking(1.4).foregroundStyle(Noir.amber)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                        let left = max(0, Int(Daily.next(after: ctx.date).timeIntervalSince(ctx.date)) / 60)
+                        let clock = "next in \(left / 60)h \(left % 60)m"
+                        Text([best.map { "Best today \(Money.short($0))" } ?? "Not played yet",
+                              streak > 0 ? "🔥 \(streak)-day streak" : nil, clock].compactMap { $0 }.joined(separator: " · "))
+                            .font(Noir.ui(11, weight: .medium)).foregroundStyle(Noir.silver)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Noir.amber)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Noir.amber.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Noir.amber.opacity(0.7), lineWidth: 1.2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Today’s Daily Challenge: \(twist.title). \(best.map { "Your best today is \(Money.gbp($0))." } ?? "Not played yet.")")
     }
 }

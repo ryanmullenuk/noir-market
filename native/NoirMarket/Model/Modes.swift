@@ -62,12 +62,7 @@ enum GameMode: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The shared seed for today's Daily Challenge.
-    static func dailySeed(for date: Date = .now) -> UInt64 {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
-        let c = cal.dateComponents([.year, .month, .day], from: date)
-        return UInt64(c.year! * 10_000 + c.month! * 100 + c.day!) &* 2_654_435_761
-    }
+    static func dailySeed(for date: Date = .now) -> UInt64 { Daily.seed(for: date) }
 }
 
 enum Perk: String, CaseIterable, Identifiable, Sendable {
@@ -149,5 +144,9 @@ struct Achievement: Identifiable, Sendable {
         .init(id: "spain", title: "Costa del Crime", detail: "Retire to Spain.", symbol: "sun.horizon.fill"),
         .init(id: "last_score", title: "One Last Job", detail: "Pull off the final big score.", symbol: "suitcase.fill"),
         .init(id: "raided", title: "Dawn Raid", detail: "Get raided on your last night.", symbol: "light.beacon.max.fill"),
+        .init(id: "rival_beaten", title: "Last One Standing", detail: "Finish off your rival for good.", symbol: "person.fill.xmark"),
+        .init(id: "kingpin", title: "Kingpin", detail: "Take over a whole city on your last night.", symbol: "crown.fill"),
+        .init(id: "fled", title: "No Extradition", detail: "Flee the country on your last night.", symbol: "airplane.departure"),
+        .init(id: "grass", title: "Canary", detail: "Turn informant on your last night.", symbol: "bird.fill"),
     ]
 }

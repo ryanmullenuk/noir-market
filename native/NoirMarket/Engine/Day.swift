@@ -51,6 +51,7 @@ extension Engine {
         tick(&s, lines: &lines)
         let dockCheck = applyDockDeal(&s)
         if let news = rivalExpands(&s) { lines.append(news); s.ticker.insert(news, at: 0) }
+        rivalStory(&s, lines: &lines)
 
         // A Breaking News warning from last night: stay put and they come for you.
         var raidTonight = false
@@ -106,12 +107,14 @@ extension Engine {
             if perk(s) == .copper { police *= 0.7 }
             if eventHere(s, "match") { police *= 1.4 }
             if mode(s) == .ironman { police *= 1.25 }
+            police *= policeFactor(s)
             // A bent copper's protection keeps uniforms away entirely.
             if (s.protectedUntil ?? 0) >= s.day { police = 0 }
             let worthRobbing = s.cash > 200 || carrying
             var mugging = worthRobbing ? 0.06 + (s.cash > 20_000 ? 0.04 : 0) : 0
             mugging *= 1 - respect(s) * 0.55          // 45% … 155% of normal
             if s.weather == "fog" { mugging *= 1.3 }
+            mugging *= muggingFactor(s)
             let r = s.rng.unit()
             if let id = s.sellout {
                 // A bitter informant has been talking.
@@ -176,6 +179,7 @@ extension Engine {
             ticker.append("\(Catalog.cities[city].name.uppercased()): \(template.title.uppercased()). \(template.text)")
         }
         ticker.append(contentsOf: rollWeatherAndEvents(&s))
+        tickCityEvents(&s, ticker: &ticker)
         runFronts(&s, lines: &lines)
         payCrew(&s, lines: &lines)
         expireContracts(&s, lines: &lines)
@@ -355,6 +359,7 @@ extension Engine {
             let quip = pool[s.rng.int(0, pool.count - 1)].replacingOccurrences(of: "{who}", with: who)
             out.append((right ? "TIP PAID OFF: " : "TIP WAS WRONG: ") + move + ". " + quip)
             if right { award(&s, "tip_right") }
+            if t.informant == 3, let c = t.contact { updateContact(&s, c) { if right { $0.right += 1 } else { $0.wrong += 1 }; $0.last = right ? 1 : -1 } }
         }
         s.pendingTips = keep
         return out

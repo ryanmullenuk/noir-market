@@ -21,7 +21,8 @@ extension Engine {
 
     /// Every few nights the rival moves into the nearest city they don't run yet. Returns the news line, if any.
     static func rivalExpands(_ s: inout GameState, force: Bool = false) -> String? {
-        guard var r = s.rival, !r.beaten, !r.cities.isEmpty, force || s.day % 4 == 0 else { return nil }
+        let every = twist(s) == .rivalRush ? 2 : 4
+        guard var r = s.rival, !r.beaten, r.truce != true, !r.cities.isEmpty, force || s.day % every == 0 else { return nil }
         // Never every city you can reach: there's always somewhere they don't run.
         let reachable = Catalog.cities.indices.filter { accessible(s, $0) }.count
         let cap = min(mode(s) == .long ? 9 : mode(s) == .sprint ? 3 : 6, max(1, reachable / 2))
@@ -48,6 +49,7 @@ extension Engine {
         record(&s, -cost, "Bought \(r.name) out of \(Catalog.cities[s.city].name)")
         r.cities.removeAll { $0 == s.city }
         s.rival = r
+        raiseGrudge(&s, 10)
         rivalLost(&s, how: "A brown envelope later, \(r.name)’s people leave \(Catalog.cities[s.city].name) to you.")
     }
 
@@ -69,6 +71,7 @@ extension Engine {
             r.beaten = true
             s.rival = r
             changeRespect(&s, 8)
+            award(&s, "rival_beaten")
             s.notice = how + " That was their last city. \(r.name) is finished."
         } else {
             s.notice = how + " They still run \(r.cities.count) \(r.cities.count == 1 ? "city" : "cities")."
@@ -141,6 +144,11 @@ extension Engine {
         guard let d = s.dilemma else { throw Failure.invalid("Nothing to decide.") }
         let take = option == 0
         if take, ["journalist", "copper", "dock", "raise"].contains(d.kind), s.cash < d.values[0] { throw Failure.notEnoughCash }
+        if d.kind == "showdown" {
+            let result = try resolveShowdown(&s, option: option, cost: d.values[0])
+            s.dilemma = nil
+            return result
+        }
         s.dilemma = nil
         switch d.kind {
         case "journalist":
@@ -194,6 +202,7 @@ extension Engine {
                 return ("Paid off", "You take the money. Now stay out of \(cities). Word gets round that you can be bought. Respect −8.", false, d.values[0])
             }
             changeRespect(&s, 4)
+            raiseGrudge(&s, 15)
             let line = rivalExpands(&s, force: true)
             return ("Message sent", "You send the driver back with a message they won’t repeat. Respect +4." + (line.map { " " + $0.capitalized } ?? ""), true, nil)
         }

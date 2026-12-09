@@ -94,7 +94,7 @@ struct TradeSheet: View {
                         }
                         if ok {
                             // Profit rings the till; a loss gets its own sour note and a warning buzz.
-                            Audio.shared.buzz(selling && profit < 0 ? .warning : .success)
+                            if selling { Audio.shared.sellHaptic(profit: profit) } else { Audio.shared.buyHaptic() }
                             if selling {
                                 Audio.shared.play(profit >= 0 ? .cash : .loss, volume: profit >= 0 ? 0.6 : 0.7)
                                 store.flash(profit >= 0 ? "Sold at a profit" : "Sold at a loss",

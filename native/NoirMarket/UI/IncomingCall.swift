@@ -30,6 +30,10 @@ struct IncomingCallView: View {
                         .padding(.horizontal, 12).padding(.vertical, 4)
                         .overlay(Capsule().strokeBorder(Noir.amber, lineWidth: 1.2))
                     Text("Secure line · \(city)").font(Noir.ui(13)).foregroundStyle(Noir.silver)
+                    if let s = store.state, let record = Engine.trackRecord(s, call) {
+                        Label("Track record: \(record)", systemImage: "list.bullet.clipboard")
+                            .font(Noir.ui(12, weight: .semibold)).foregroundStyle(Noir.amber)
+                    }
                 }
 
                 if let result = call.result {
@@ -95,6 +99,13 @@ struct IncomingCallView: View {
         let pct = Int((call.trust * 100).rounded())
         if call.caller < 3 {
             return "\(Engine.callerName(call).components(separatedBy: " ").first ?? "They") wants \(Money.gbp(call.fee)), half the usual, because they’re desperate. Odds it’s right: about \(pct)%."
+        }
+        if let c = call.contact, let s = store.state, let r = Engine.contactRecord(s, c) {
+            let who = Engine.callerName(call).components(separatedBy: " ").first ?? "They"
+            if r.stiffed > 0 { return "\(who) wants \(Money.gbp(call.fee)), double, because you stiffed them. They reckon it’s \(pct)% solid." }
+            if r.last == 1 { return "\(who) was right last time and has put the price up: \(Money.gbp(call.fee)). Odds it’s right: about \(pct)%." }
+            if r.last == -1 { return "\(who) was wrong last time, so it’s cheap: \(Money.gbp(call.fee)). Odds it’s right: about \(pct)%." }
+            return "\(who) wants \(Money.gbp(call.fee)), the usual. Odds it’s right: about \(pct)%."
         }
         if call.contact != nil {
             return "They want \(Money.gbp(call.fee)). You saved this number once and can’t remember why. They reckon it’s \(pct)% solid."

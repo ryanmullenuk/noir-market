@@ -201,6 +201,45 @@ enum Press {
         ("Psychic Sandra", "SAVED CONTACT", "“I knew you’d answer. I also know where the money’s going tomorrow.”"),
     ]
 
+    /// A contact whose last tip came good. They know it, and the price has gone up.
+    static let contactSmug = [
+        "“{who} again. Told you, didn’t I? Called it. Price has gone up, mind. Success costs.”",
+        "“It’s {who}. You’re welcome for last time. This one’s even better. Costs a bit more, obviously.”",
+        "“{who}. Two words: called it. Three more: pay me extra.”",
+        "“{who} here. I’ve started a little notebook of how right I am. You’re on page one.”",
+    ]
+
+    /// A contact whose last tip was rubbish, trying to win you back cheap.
+    static let contactSorry = [
+        "“{who}. About last time… let’s not. This one’s solid. Half price, as a gesture.”",
+        "“It’s {who}. I know, I know. My cousin got the day wrong. This one I checked myself.”",
+        "“{who}. Don’t hang up. I owe you one, so this one’s cheap. Mates’ rates. Sorry rates.”",
+        "“{who} here. Look, everyone has an off day. Mine was the day I rang you. Hear me out.”",
+    ]
+
+    /// A contact you stiffed. Cash up front, and the tone has changed.
+    static let contactBitter = [
+        "“{who}. Yeah, me. You still owe me. So this one’s double, and you pay first.”",
+        "“It’s {who}. I’ve got something, and you’ve got a debt. Money first this time.”",
+        "“{who}. I nearly didn’t ring. Then I remembered I need the money you never paid me.”",
+        "“{who} here. My mum says I shouldn’t talk to you. My landlord says I should. Double, up front.”",
+    ]
+
+    /// A contact you've paid before and who's had no reason to complain.
+    static let contactRegular = [
+        "“{who}. Our usual arrangement? Good. I’ve got one for you.”",
+        "“It’s {who}. You’re a good customer, so you hear it first.”",
+        "“{who}. My favourite client. Well, my only paying client. Listen.”",
+    ]
+
+    /// The rival introduces themselves.
+    static let rivalCards = [
+        "A wreath turns up at your door. The card reads: “Early days. — {rival}.” Nobody has died. Yet.",
+        "Someone has keyed a message into your car: “{rival} SAYS HELLO.” The spelling is perfect, which is somehow worse.",
+        "Your burner rings once. A voice says: “This is {rival}. Enjoy it while it lasts.” Then the line goes dead.",
+        "A pizza you didn’t order arrives with every slice cut into a skull. The receipt says “{rival}”.",
+    ]
+
     static let intelTrue = [
         "The rumour mill grinds slow, but it grinds.",
         "Even a stopped clock, et cetera.",

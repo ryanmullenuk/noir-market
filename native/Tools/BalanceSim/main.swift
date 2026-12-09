@@ -1,5 +1,5 @@
 import Foundation
-// Balance harness: swiftc -O NoirMarket/Model/*.swift NoirMarket/Engine/*.swift Tools/BalanceSim/main.swift
+// Balance harness: swiftc -O NoirMarket/Model/*.swift NoirMarket/Engine/*.swift Shared/SharedData.swift Tools/BalanceSim/main.swift
 nonisolated(unsafe) var brave = false
 func choose(_ e: Encounter, _ s: GameState) -> Choice {
     if brave, case .trouble(let t) = e, t.fightChance >= 0.2 { return .fight }

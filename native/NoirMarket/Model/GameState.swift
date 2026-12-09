@@ -102,6 +102,8 @@ struct Trouble: Codable, Sendable, Equatable {
     var why: String?
     /// Set when the rival has come to collect: you took their money to stay away and came back anyway.
     var payback: Int?
+    /// Set when this is the final meeting with the rival.
+    var showdown: Bool?
 }
 
 /// A two-way decision that turns up overnight: a journalist, a bent copper, a crew member wanting more…
@@ -121,6 +123,14 @@ struct RivalDealer: Codable, Sendable, Equatable {
     var name: String
     var cities: [Int]
     var beaten: Bool
+    /// How much they hate you (0–100), how far the story has got, and how it ended. Optional for older saves.
+    var grudge: Int?
+    var stage: Int?
+    /// nil until the meeting is called; false once it has been offered.
+    var showdown: Bool?
+    var truce: Bool?
+    /// Every chancer in town is after you until this day.
+    var bountyUntil: Int?
 }
 
 /// A notable money moment, for the case file's turning point and lowest point.
@@ -290,6 +300,12 @@ struct GameState: Codable, Sendable, Equatable {
     var rival: RivalDealer?
     /// What the rival paid you to stay out of their cities, while that deal stands.
     var rivalPaid: Int?
+    /// What each saved contact remembers about you, multi-day city events and the Daily Challenge twist.
+    var contactBook: [ContactRecord]?
+    var cityEvents: [CityEvent]?
+    var twist: String?
+    /// The UTC date of a Daily Challenge ("2026-12-09"), so a run finished after midnight files under the right day.
+    var dailyKey: String?
     var calledToday = false
     var deal: DealOffer?
     var tradedToday = false

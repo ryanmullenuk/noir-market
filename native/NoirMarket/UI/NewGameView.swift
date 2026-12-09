@@ -3,6 +3,7 @@ import SwiftUI
 struct NewGameView: View {
     var onStart: (Int, GameMode, Perk?) -> Void
     var onBack: () -> Void
+    var initialMode: GameMode = .standard
 
     @Environment(GameStore.self) private var store
     @Environment(Unlock.self) private var unlock
@@ -50,7 +51,7 @@ struct NewGameView: View {
                         ForEach(GameMode.allCases) { m in
                             let locked = m.premium && !full
                             choiceRow(symbol: m.symbol, title: m.title + (m == .daily ? " · " + Date.now.formatted(.dateTime.day().month()) : ""),
-                                      detail: m.blurb, selected: mode == m, tint: m == .daily ? Noir.amber : Noir.green, locked: locked) {
+                                      detail: m == .daily ? "Today’s twist: \(DailyTwist.today.title). \(DailyTwist.today.detail) \(m.blurb)" : m.blurb, selected: mode == m, tint: m == .daily ? Noir.amber : Noir.green, locked: locked) {
                                 if locked { Task { await unlock.purchase() } } else { mode = m }
                             }
                         }
@@ -138,7 +139,7 @@ struct NewGameView: View {
             }
             FilmGrain()
         }
-        .onAppear { name = store.playerName }
+        .onAppear { name = store.playerName; mode = initialMode }
     }
 }
 

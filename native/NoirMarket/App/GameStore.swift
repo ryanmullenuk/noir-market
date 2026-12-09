@@ -70,6 +70,7 @@ final class GameStore {
         let start = mode == .daily || mode == .tutorial ? 0 : city
         var s = GameState(seed: seed, city: start, name: playerName, fullAccess: mode != .daily && fullAccess)
         Engine.configure(&s, mode: mode, perk: perk)
+        if mode == .daily { s.dailyKey = Daily.key() }
         state = s
         persist()
     }
@@ -101,6 +102,47 @@ final class GameStore {
     func abandon() {
         state = nil
         try? FileManager.default.removeItem(at: saveURL)
+        CloudSync.push(save: nil)
+        companions()
+    }
+
+    /// Takes a newer game, records and achievements from iCloud (from the player's other devices).
+    func syncFromCloud() {
+        guard !touring, let pull = CloudSync.pull() else { return }
+        if case .some(let cloud) = pull.save {
+            if let cloud {
+                if cloud != state {
+                    state = cloud
+                    if let data = try? JSONEncoder().encode(cloud) { try? data.write(to: saveURL, options: .atomic) }
+                    flash("Picked up from iCloud", "Day \(cloud.day) in \(Catalog.cities[cloud.city].name), carried over from your other device.", good: true)
+                }
+            } else if state != nil {
+                state = nil
+                try? FileManager.default.removeItem(at: saveURL)
+            }
+        }
+        var merged = records
+        for r in pull.records where !merged.contains(where: { $0.id == r.id || ($0.seed == r.seed && $0.seed != 0) }) { merged.append(r) }
+        merged.sort { $0.worth > $1.worth }
+        merged = Array(merged.prefix(20))
+        if merged != records {
+            records = merged
+            if let data = try? JSONEncoder().encode(records) { try? data.write(to: recordsURL, options: .atomic) }
+        }
+        let union = achievements.union(pull.achievements)
+        if union != achievements {
+            achievements = union
+            UserDefaults.standard.set(Array(achievements), forKey: "achievements")
+        }
+        CloudSync.push(records: records, achievements: achievements)
+        companions()
+    }
+
+    /// Keeps the widget and the watch in step with the game.
+    private func companions() {
+        guard !touring else { return }
+        WidgetFeed.update(state)
+        WatchLink.shared.sync(state)
     }
 
     /// Walking away mid-game: close the case file with a damning rundown. Doesn't count for records.
@@ -109,6 +151,8 @@ final class GameStore {
         Engine.walkOut(&s)
         state = s
         try? FileManager.default.removeItem(at: saveURL)
+        CloudSync.push(save: nil)
+        companions()
     }
 
     /// Runs a game action, saving on success and surfacing the error text on failure.
@@ -135,6 +179,7 @@ final class GameStore {
         for id in s.unlocked ?? [] where !achievements.contains(id) {
             achievements.insert(id)
             UserDefaults.standard.set(Array(achievements), forKey: "achievements")
+            CloudSync.push(records: records, achievements: achievements)
             GameCenter.report(achievement: id)
             if let a = Achievement.all.first(where: { $0.id == id }) { toast = a }
         }
@@ -164,6 +209,12 @@ final class GameStore {
         }
         let record = Record(name: s.playerName.isEmpty ? "Anonymous" : s.playerName, worth: over.worth, rank: over.rank,
                             died: over.died, date: .now, fullGame: s.fullAccess, seed: s.seed, mode: mode.rawValue)
+        if mode == .daily {
+            let date = s.dailyKey.flatMap { k -> Date? in
+                let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); return f.date(from: k)
+            } ?? .now
+            DailyLog.record(worth: over.worth, date: date.addingTimeInterval(12 * 3600))
+        }
         if let board = mode.leaderboard {
             globalRank = nil
             Task { globalRank = await GameCenter.submitAndRank(score: over.worth, leaderboard: board) }
@@ -172,15 +223,21 @@ final class GameStore {
         records.sort { $0.worth > $1.worth }
         records = Array(records.prefix(20))
         if let data = try? JSONEncoder().encode(records) { try? data.write(to: recordsURL, options: .atomic) }
+        CloudSync.push(records: records, achievements: achievements)
     }
 
     func persist() {
         guard !touring, let s = state else { return }
+        defer { companions() }
         if s.over != nil {
             // Finished games are not resumable, so a reload can’t undo a death.
             try? FileManager.default.removeItem(at: saveURL)
+            CloudSync.push(save: nil)
             return
         }
-        if let data = try? JSONEncoder().encode(s) { try? data.write(to: saveURL, options: .atomic) }
+        if let data = try? JSONEncoder().encode(s) {
+            try? data.write(to: saveURL, options: .atomic)
+            CloudSync.push(save: data)
+        }
     }
 }

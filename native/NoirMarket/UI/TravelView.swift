@@ -124,6 +124,10 @@ struct TravelView: View {
                             } else {
                                 Text(c.region).font(Noir.ui(10)).foregroundStyle(Noir.dim)
                             }
+                            if let e = (s.cityEvents ?? []).first(where: { $0.city == c.id && $0.ends >= s.day }), let k = Engine.CityEventKind(e.kind) {
+                                Label(e.starts > s.day ? "\(k.title.uppercased()) FROM DAY \(e.starts)" : "\(k.title.uppercased()) · TILL DAY \(e.ends)", systemImage: k.symbol)
+                                    .font(Noir.label(8)).tracking(1).foregroundStyle(k.police > 1 ? Noir.red : Noir.amber)
+                            }
                             if Engine.offLimits(s, c.id) {
                                 Text("PAID TO STAY OUT · THEY’LL COME FOR YOU").font(Noir.label(8)).tracking(1).foregroundStyle(Noir.red)
                             } else if Engine.rivalHolds(s, c.id) {
@@ -308,6 +312,13 @@ private struct DestinationCard: View {
                 .font(Noir.type(13)).foregroundStyle(Noir.silver)
             Text("Sells dear: " + c.dear.map { Catalog.goods[$0].name }.joined(separator: ", "))
                 .font(Noir.type(13)).foregroundStyle(Noir.brass)
+            ForEach(Array((s.cityEvents ?? []).filter { $0.city == dest && $0.ends >= s.day }.enumerated()), id: \.offset) { _, e in
+                if let k = Engine.CityEventKind(e.kind) {
+                    Label("\(k.title) \(e.starts > s.day ? "from day \(e.starts)" : "until day \(e.ends)"). \(k.blurb)", systemImage: k.symbol)
+                        .font(Noir.type(12)).foregroundStyle(k.police > 1 ? Noir.red : Noir.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if flight && (Engine.carried(s) > 0 || Engine.hasWeapons(s)) {
                 Label("A flight means customs. Carrying makes a stop much more likely\(Engine.hasWeapons(s) ? ", and weapons more so" : "").", systemImage: "exclamationmark.triangle.fill")
                     .font(Noir.type(12)).foregroundStyle(Noir.neon)

@@ -139,6 +139,9 @@ struct GameView: View {
                     .tourCard(.sheet)
             }
             .onChange(of: tour.index, initial: true) { syncTour() }
+            .onChange(of: store.state.map(Audio.mood(for:)), initial: true) { _, m in
+                if let m, !tour.active { Audio.shared.setMood(m) }
+            }
             .onChange(of: tour.active) {
                 if tour.active { syncTour() } else { panel = nil; trade = nil; help = nil }
             }
@@ -452,6 +455,21 @@ private struct Header: View {
                                   note: InfoNote(title: "Festival weekend", text: "Pills, acid and MDA are flying out of every tent, and their prices are up by half.", symbol: "music.note", tint: Noir.amber)))
         }
 
+        for e in Engine.activeEvents(s, city: s.city) {
+            if let k = Engine.CityEventKind(e.kind) {
+                let colour = k.police > 1 ? Noir.red : Noir.amber
+                out.append(HeaderChip(id: "event-\(e.kind)", symbol: k.symbol, text: k.title, colour: colour,
+                                      note: InfoNote(title: k.title, text: k.blurb + "\n\nRuns until day \(e.ends)." + (k.police > 1 ? " Police stops are \(Int(((k.police - 1) * 100).rounded()))% more likely here." : ""), symbol: k.symbol, tint: colour)))
+            }
+        }
+        if let r = s.rival, (r.bountyUntil ?? 0) >= s.day {
+            out.append(HeaderChip(id: "bounty", symbol: "scope", text: "Bounty", colour: Noir.red,
+                                  note: InfoNote(title: "A price on your head", text: "\(r.name) is paying chancers to come after you until day \(r.bountyUntil ?? s.day). Muggings are far more likely. Bank your cash and keep moving.", symbol: "scope", tint: Noir.red)))
+        }
+        if let t = Engine.twist(s) {
+            out.append(HeaderChip(id: "twist", symbol: t.symbol, text: t.title, colour: Noir.amber,
+                                  note: InfoNote(title: "Today’s twist: \(t.title)", text: t.detail + "\n\nEveryone playing today’s Daily Challenge has the same twist.", symbol: t.symbol, tint: Noir.amber)))
+        }
         if let r = s.rival, Engine.offLimits(s, s.city) {
             out.append(HeaderChip(id: "offlimits", symbol: "exclamationmark.octagon.fill", text: "Paid to stay out", colour: Noir.red,
                                   note: InfoNote(title: "You shouldn’t be here", text: "You took \(r.name)’s money to stay out of \(city). Spend a night here and their people will come for \(Money.gbp(Engine.paybackAmount(s))) back, or worse.\n\nLeave tonight and they’ll never know.", symbol: "exclamationmark.octagon.fill", tint: Noir.red)))

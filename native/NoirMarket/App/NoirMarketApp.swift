@@ -57,7 +57,12 @@ struct NoirMarketApp: App {
                 .preferredColorScheme(.dark)
                 // No system glass pills on custom buttons; every styled button sets its own look.
                 .buttonStyle(.plain)
+                .onReceive(NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification)) { _ in
+                    store.syncFromCloud()
+                }
                 .task {
+                    WatchLink.shared.start(store)
+                    store.syncFromCloud()
                     unlock.onChange = { [store] entitled in
                         store.fullAccess = entitled
                         if !entitled && Theme.shared.palette.premium { Theme.shared.palette = .classic }
@@ -76,6 +81,7 @@ struct RootView: View {
     @State private var sheet: TitleSheet?
     @State private var tour = Tour.shared
     @State private var offerTour = false
+    @State private var newGameMode: GameMode = .standard
 
     enum Screen { case title, newGame, game }
     enum TitleSheet: String, Identifiable { case howTo, settings, records; var id: String { rawValue } }
@@ -87,7 +93,8 @@ struct RootView: View {
                 TitleView(hasSave: store.hasSave,
                           saveSummary: store.state.map { "Day \($0.day) · \(Catalog.cities[$0.city].name) · \(Money.gbp($0.cash))".uppercased() },
                           onContinue: { go(.game) },
-                          onNewGame: { go(.newGame) },
+                          onNewGame: { newGameMode = .standard; go(.newGame) },
+                          onDaily: { newGameMode = .daily; go(.newGame) },
                           onHowTo: { sheet = .howTo },
                           onSettings: { sheet = .settings },
                           onRecords: { sheet = .records },
@@ -103,7 +110,7 @@ struct RootView: View {
                     store.newGame(city: city, mode: mode, perk: perk)
                     Audio.shared.duck()
                     go(.game)
-                }, onBack: { go(.title) })
+                }, onBack: { go(.title) }, initialMode: newGameMode)
                 .readableWidth()
                 .transition(.opacity)
             case .game:
@@ -141,6 +148,7 @@ struct RootView: View {
         .onAppear(perform: debugLaunch)
         .onChange(of: phase) { _, new in
             if new == .background { store.persist() }
+            if new == .active { store.syncFromCloud() }
         }
     }
 

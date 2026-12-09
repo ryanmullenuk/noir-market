@@ -15,7 +15,12 @@ final class Audio {
         get { !ProcessInfo.processInfo.arguments.contains("-musicOff") && (UserDefaults.standard.object(forKey: "musicOn") as? Bool ?? true) }
         set {
             UserDefaults.standard.set(newValue, forKey: "musicOn")
-            newValue ? play() : stop()
+            if newValue {
+                let m = mood
+                mood = .title
+                player = nil
+                if m == .title { play() } else { setMood(m) }
+            } else { stop() }
         }
     }
 
@@ -50,9 +55,75 @@ final class Audio {
     private var firstPassTask: Task<Void, Never>?
     private var firstPassDone = false
 
+    /// Which track is playing. The title has the theme; in game the music follows the mood of the night.
+    enum Mood: String {
+        case title, streetA, streetB, heat, finale
+        var file: (name: String, ext: String) {
+            switch self {
+            case .title: ("game-music", "mp3")
+            case .streetA: ("music-street-a", "m4a")
+            case .streetB: ("music-street-b", "m4a")
+            case .heat: ("music-heat", "m4a")
+            case .finale: ("music-finale", "m4a")
+            }
+        }
+    }
+
+    private(set) var mood: Mood = .title
+    private var outgoing: AVAudioPlayer?
+
+    /// Crossfades to another track. Does nothing if it's already playing.
+    func setMood(_ next: Mood) {
+        guard next != mood else { return }
+        mood = next
+        guard musicOn else { player = nil; return }
+        guard let url = Bundle.main.url(forResource: next.file.name, withExtension: next.file.ext),
+              let fresh = try? AVAudioPlayer(contentsOf: url) else { return }
+        firstPassTask?.cancel()
+        firstPassTask = nil
+        firstPassDone = true
+        let old = player
+        outgoing?.stop()
+        outgoing = old
+        if let old {
+            let start = old.volume
+            Task { [weak self] in
+                for i in 1...20 {
+                    try? await Task.sleep(for: .milliseconds(90))
+                    old.volume = start * (1 - Float(i) / 20)
+                }
+                old.stop()
+                if self?.outgoing === old { self?.outgoing = nil }
+            }
+        }
+        fresh.numberOfLoops = -1
+        fresh.volume = 0
+        fresh.prepareToPlay()
+        fresh.play()
+        player = fresh
+        fade(to: 0.5, over: 2.2)
+    }
+
+    /// The in-game mood for a state: trouble or high heat is tense, the last nights are the finale,
+    /// otherwise one of two street tracks depending on the city.
+    static func mood(for s: GameState) -> Mood {
+        let trouble = s.encounters.contains { if case .collector = $0 { false } else { true } } || s.raid != nil
+        if trouble || s.heat >= 65 { return .heat }
+        if s.day >= s.maxDay - 2 && s.maxDay > 3 { return .finale }
+        return s.city % 2 == 0 ? .streetA : .streetB
+    }
+
     /// Plays the theme once at full volume, then keeps it looping at half volume.
     func play(volume: Float = 1.0) {
         guard musicOn else { return }
+        if mood != .title {
+            // Coming back to the title from a game: back to the theme.
+            mood = .title
+            outgoing?.stop()
+            player?.stop()
+            player = nil
+            firstPassDone = true
+        }
         if player == nil, let url = Bundle.main.url(forResource: "game-music", withExtension: "mp3") {
             #if os(iOS)
             try? AVAudioSession.sharedInstance().setCategory(.ambient)
@@ -137,6 +208,67 @@ final class Audio {
            let player = try? engine.makePlayer(with: pattern) {
             try? player.start(atTime: CHHapticTimeImmediate)
         }
+        #endif
+    }
+
+    #if os(iOS)
+    private func playPattern(_ events: [CHHapticEvent]) {
+        guard hapticsOn, CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        if hapticEngine == nil {
+            hapticEngine = try? CHHapticEngine()
+            hapticEngine?.isAutoShutdownEnabled = true
+        }
+        guard let engine = hapticEngine else { return }
+        try? engine.start()
+        if let pattern = try? CHHapticPattern(events: events, parameters: []),
+           let player = try? engine.makePlayer(with: pattern) {
+            try? player.start(atTime: CHHapticTimeImmediate)
+        }
+    }
+
+    private func tick(_ t: Double, _ intensity: Float, _ sharpness: Float) -> CHHapticEvent {
+        CHHapticEvent(eventType: .hapticTransient,
+                      parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+                                   CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness)],
+                      relativeTime: t)
+    }
+
+    private func rumble(_ t: Double, _ duration: Double, _ intensity: Float, _ sharpness: Float) -> CHHapticEvent {
+        CHHapticEvent(eventType: .hapticContinuous,
+                      parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+                                   CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness)],
+                      relativeTime: t, duration: duration)
+    }
+    #endif
+
+    /// Buying: a soft double tick, like stock going into the bag.
+    func buyHaptic() {
+        #if os(iOS)
+        playPattern([tick(0, 0.55, 0.35), tick(0.09, 0.4, 0.3)])
+        #endif
+    }
+
+    /// Selling: a till drawer for a profit (bigger and longer the more you made), a dull double thud for a loss.
+    func sellHaptic(profit: Int) {
+        #if os(iOS)
+        if profit < 0 {
+            playPattern([tick(0, 0.9, 0.05), tick(0.22, 0.45, 0.05)])
+            return
+        }
+        let big = min(1.0, Double(profit) / 50_000)
+        var events = [tick(0, 0.6, 0.8), tick(0.07, 0.7, 0.85), tick(0.14, 0.8, 0.9)]
+        events.append(rumble(0.2, 0.12 + 0.35 * big, Float(0.35 + 0.5 * big), 0.2))
+        if profit >= 10_000 { events.append(tick(0.36 + 0.35 * big, 1.0, 0.6)) }
+        playPattern(events)
+        #else
+        _ = profit
+        #endif
+    }
+
+    /// Trouble arriving: a heavy heartbeat, twice.
+    func troubleHaptic() {
+        #if os(iOS)
+        playPattern([tick(0, 1.0, 0.15), tick(0.16, 0.7, 0.1), tick(0.62, 1.0, 0.15), tick(0.78, 0.7, 0.1)])
         #endif
     }
 

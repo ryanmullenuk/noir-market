@@ -191,7 +191,7 @@ extension Engine {
 
     // MARK: Endings
 
-    enum Ending: String, CaseIterable { case walk, spain, score }
+    enum Ending: String, CaseIterable { case walk, spain, score, flee, grass, kingpin }
 
     struct EndingOption: Identifiable {
         let id: Ending
@@ -213,10 +213,36 @@ extension Engine {
             EndingOption(id: .score, title: "One last score",
                          detail: "Put half your cash into one enormous deal tonight. About \(Int(lastScoreChance(s) * 100))% it doubles. Otherwise you lose it and get nicked.",
                          available: s.cash >= 5_000, reason: s.cash >= 5_000 ? nil : "You need at least £5,000 for a deal worth doing."),
+            EndingOption(id: .kingpin, title: "Take over \(Catalog.cities[s.city].name)",
+                         detail: "Stay, and make the whole city yours. About \(Int(kingpinChance(s) * 100))% it works and your empire is worth half as much again. Otherwise the crews unite and take it off you.",
+                         available: kingpinOK(s), reason: kingpinOK(s) ? nil : kingpinReason(s)),
+            EndingOption(id: .flee, title: "Leave the country",
+                         detail: "A fixer, a fake passport and a fishing boat at dawn. You leave the stock and your debts behind; the fixer takes a quarter of your money.\(s.heat >= 75 ? " With this much heat, the port might be watched." : "")",
+                         available: s.cash + s.bank >= 25_000, reason: s.cash + s.bank >= 25_000 ? nil : "A fixer worth trusting wants at least £25,000 in cash and bank."),
+            EndingOption(id: .grass, title: "Turn informant",
+                         detail: "Give the police everything: suppliers, contacts\(s.rival.map { $0.beaten ? "" : ", \($0.name)" } ?? ""). No raid, no prison, no debts. You keep only money they can’t trace, and a new name in Swindon.",
+                         available: grassOK(s), reason: grassOK(s) ? nil : "The police aren’t interested yet. Get some heat (40%+) or a record first."),
             EndingOption(id: .walk, title: "Walk away",
                          detail: "Count what you’ve got and call it a career.", available: true, reason: nil),
         ]
     }
+
+    static func kingpinOK(_ s: GameState) -> Bool {
+        let rivalDone = s.rival.map { $0.beaten || $0.truce == true } ?? true
+        return rivalDone && netWorth(s) >= 250_000 && s.rep >= 60
+    }
+
+    static func kingpinReason(_ s: GameState) -> String {
+        if let r = s.rival, !r.beaten, r.truce != true { return "Not while \(r.name) is still standing. Finish them, or make peace." }
+        if netWorth(s) < 250_000 { return "You need to be worth £250,000 to run a city." }
+        return "Nobody follows a dealer with respect under 60."
+    }
+
+    static func kingpinChance(_ s: GameState) -> Double {
+        clamp(0.4 + Double(s.rep - 60) / 100 + (hasCrew(s, 2) ? 0.1 : 0) + (hasWeapons(s) ? 0.05 : 0) - Double(s.heat) / 300, 0.2, 0.8)
+    }
+
+    static func grassOK(_ s: GameState) -> Bool { s.heat >= 40 || s.stats.arrests > 0 }
 
     static func lastScoreChance(_ s: GameState) -> Double {
         clamp(0.45 + Double(s.rep - 50) / 250 - Double(s.heat) / 400 + (hasCrew(s, 2) ? 0.08 : 0), 0.2, 0.75)
@@ -224,8 +250,8 @@ extension Engine {
 
     static func chooseEnding(_ s: inout GameState, _ choice: Ending) {
         s.pendingEnding = nil
-        // Hot enough and the police get there first.
-        if s.heat >= 70, mode(s) != .tutorial, s.rng.chance(Double(s.heat - 55) / 70) {
+        // Hot enough and the police get there first, unless you're already on a boat or already talking to them.
+        if s.heat >= 70, choice != .flee, choice != .grass, mode(s) != .tutorial, s.rng.chance(Double(s.heat - 55) / 70) {
             let seized = carriedValue(s)
             record(&s, -seized - min(s.cash, dirty(s) / 2), "Dawn raid on the last night")
             s.carry = s.carry.map { _ in 0 }
@@ -259,6 +285,44 @@ extension Engine {
                 finish(&s, worth: netWorth(s), ending: "scorefail",
                        epitaph: "The buyer was a copper with a very good moustache. \(Money.gbp(stake)) and your freedom, gone in a car park.")
             }
+        case .flee:
+            if s.heat >= 75, s.rng.chance(Double(s.heat - 65) / 80) {
+                let seized = s.cash
+                record(&s, -seized, "Caught at the port")
+                s.cash = 0
+                s.carry = s.carry.map { _ in 0 }
+                s.carryCost = s.carryCost.map { _ in 0 }
+                finish(&s, worth: netWorth(s), ending: "fledfail",
+                       epitaph: "Border Force were waiting at the slipway. The passport said ‘Kevin Holiday’. Nobody believed it, least of all Kevin.")
+                return
+            }
+            let worth = (s.cash + s.bank) * 3 / 4
+            record(&s, -(s.cash + s.bank - worth), "Paid the fixer")
+            finish(&s, worth: worth, ending: "fled",
+                   epitaph: "A fishing boat, a fake passport and a new life somewhere warm with no extradition treaty. Your debts send postcards. You never reply.")
+            award(&s, "fled")
+        case .grass:
+            let worth = max(0, s.cash + s.bank - dirty(s))
+            finish(&s, worth: worth, ending: "grass",
+                   epitaph: "You sang like a canary and they gave you a new-build semi outside Swindon. The neighbours think you sell insurance. You don’t correct them.")
+            award(&s, "grass")
+        case .kingpin:
+            if s.rng.chance(kingpinChance(s)) {
+                let worth = netWorth(s) * 3 / 2
+                record(&s, worth - netWorth(s), "Took over \(Catalog.cities[s.city].name)")
+                finish(&s, worth: worth, ending: "kingpin",
+                       epitaph: "Every corner in \(Catalog.cities[s.city].name) pays you rent now. The council doesn’t know your name, but the bins get collected on time.")
+                award(&s, "kingpin")
+            } else {
+                let lost = s.cash / 2 + carriedValue(s)
+                record(&s, -lost, "Toppled in \(Catalog.cities[s.city].name)")
+                s.cash -= s.cash / 2
+                s.carry = s.carry.map { _ in 0 }
+                s.carryCost = s.carryCost.map { _ in 0 }
+                s.health = max(1, s.health - 40)
+                finish(&s, worth: netWorth(s), ending: "toppled",
+                       epitaph: "Every crew in \(Catalog.cities[s.city].name) put aside their differences for one night, to deal with you. You woke up in A&E, poorer.")
+            }
         case .walk:
             let worth = netWorth(s)
             finish(&s, worth: worth, ending: "walk",
@@ -278,6 +342,9 @@ extension Engine {
         switch choice {
         case .spain: ("Retire to Spain", "A one-way ticket and a name that isn’t yours.")
         case .score: ("One last score", "Half your cash, \(Money.gbp(s.cash / 2)), on one deal. About \(Int(lastScoreChance(s) * 100))% it goes your way.")
+        case .flee: ("Leave the country", "A fake passport, a fishing boat and a fixer who wants a quarter.")
+        case .grass: ("Turn informant", "Everything you know, for a new name and a quiet life.")
+        case .kingpin: ("Take over \(Catalog.cities[s.city].name)", "Every corner, every crew. About \(Int(kingpinChance(s) * 100))% they bend the knee.")
         case .walk: ("Walk away", "No last deal. Count it and call it a career.")
         }
     }
@@ -308,6 +375,31 @@ extension Engine {
                      "The buyer has a very good moustache and a lot of questions about ‘the supply chain’.",
                      "The holdall changes hands. Then the headlights come on. All of them.",
                      "Face down on wet tarmac, you hear your rights read out. Slowly. Twice."], "BUSTED.", false)
+        case "fled":
+            return (["A man called Dimitri meets you behind a bait shop. He counts the money twice and hands you a passport with someone else’s birthday.",
+                     "At 4am a fishing boat slips out of the harbour with you under a tarpaulin that smells of mackerel.",
+                     "By lunchtime you’re a different person in a different country.",
+                     "Your lenders, your rival and the police all keep your file open. None of them will ever close it."], "GONE.", true)
+        case "fledfail":
+            return (["A man called Dimitri meets you behind a bait shop. He seems nervous. He keeps looking at the van across the road.",
+                     "At 4am you walk down the slipway with everything you own in a holdall.",
+                     "The torches come on before you reach the boat. Border Force. Dimitri is already talking.",
+                     "They take the holdall, the passport and the last of your luck."], "CAUGHT.", false)
+        case "grass":
+            return (["A detective inspector, a tape recorder and a lot of tea.",
+                     "You talk for nine hours. Suppliers, couriers, lock-ups\(before.rival.map { $0.beaten ? "" : ", and everything about \($0.name)" } ?? "").",
+                     "By dawn three cities’ worth of dealers are being dragged out of bed, and you’re in the back of an unmarked car heading west.",
+                     "They let you keep what can’t be traced: \(Money.gbp(after.over?.worth ?? 0)). And a new name you’ll never quite get used to."], "PROTECTED.", true)
+        case "kingpin":
+            return (["You call a meeting in the back room of a snooker hall in \(city). Every crew comes. Most come armed.",
+                     "You don’t raise your voice. You don’t have to. You just read out what you know about each of them.",
+                     "One by one, they agree to your terms. The last one to agree leaves through the window.",
+                     "By morning, \(city) is yours."], "KINGPIN.", true)
+        case "toppled":
+            return (["You call a meeting in the back room of a snooker hall in \(city). Every crew comes. All of them armed.",
+                     "It turns out they hate each other a lot less than they hate you.",
+                     "The lights go out. Someone has brought a cricket bat. Several people have brought cricket bats.",
+                     "You wake up in A&E with half your cash gone and none of your stock."], "TOPPLED.", false)
         default:
             return (["No last deal. No big goodbye.",
                      "You count it twice at the kitchen table: \(Money.gbp(after.over?.worth ?? netWorth(after))).",
@@ -323,6 +415,11 @@ extension Engine {
         case "raid": "Dawn Raid"
         case "jail": "Banged Up"
         case "quit": "Couldn’t Hack It"
+        case "fled": "Fled the Country"
+        case "fledfail": "Caught at the Port"
+        case "grass": "Witness Protection"
+        case "kingpin": "Kingpin"
+        case "toppled": "Toppled"
         default: "Thirty Days"
         }
     }

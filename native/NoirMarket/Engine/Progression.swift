@@ -17,6 +17,7 @@ extension Engine {
             // Everyone gets the same Daily: drop to free-play cities and redraw the opening story to match.
             s.fullAccess = false
             s.story = newStory(&s)
+            applyTwist(&s)
         }
         if mode == .tutorial { setUpTutorial(&s) } else { spawnRival(&s) }
         recordHistory(&s)
@@ -66,6 +67,7 @@ extension Engine {
         default: award(&s, "survive_standard")
         }
         if s.stats.arrests == 0 && s.stats.bribesPaid == 0 { award(&s, "clean_hands") }
+        if m == .daily { award(&s, "daily_done") }
     }
 
     // MARK: Market history
@@ -100,6 +102,7 @@ extension Engine {
         let wet = ["Manchester", "Glasgow", "Cardiff", "Belfast", "Cork"].contains(Catalog.cities[s.city].name)
         let r = s.rng.unit()
         s.weather = r < (wet ? 0.5 : 0.32) ? "rain" : r < (wet ? 0.65 : 0.45) ? "fog" : "clear"
+        if twist(s) == .foulWeather { s.weather = r < 0.6 ? "rain" : "fog" }
         var notes: [String] = []
         let cities = accessibleCities(s)
         // Festival weekends: days 6–7, 13–14, 20–21…

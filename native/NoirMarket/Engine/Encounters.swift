@@ -250,7 +250,21 @@ extension Engine {
                 s.cash += dropped
                 s.stats.fightsWon += 1
                 changeRespect(&s, 2 + t.attacker)
+                if t.showdown == true, var r = s.rival {
+                    // The meeting goes your way: the rival is finished everywhere, and their kitty is yours.
+                    let kitty = 10_000 * max(1, r.cities.count) + dropped
+                    s.cash += kitty - dropped
+                    r.cities = []
+                    r.beaten = true
+                    s.rival = r
+                    s.rivalPaid = nil
+                    changeRespect(&s, 12)
+                    record(&s, kitty, "Finished \(r.name) in a car park")
+                    award(&s, "rival_beaten")
+                    return (Outcome(title: "It’s Over", text: "When the smoke clears, \(r.name) is face down on the tarmac and their crew is running. Every city they held is open to you, and their kitty, \(Money.gbp(kitty)), is in your boot.", good: true), false)
+                }
                 if let crew = t.crew, crew == s.rival?.name, rivalHolds(s, s.city) {
+                    raiseGrudge(&s, 20)
                     s.rivalPaid = nil   // It's war now: the pay-off deal is dead.
                     var r = s.rival!
                     r.cities.removeAll { $0 == s.city }
